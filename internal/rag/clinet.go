@@ -2,6 +2,8 @@ package rag
 
 import (
 	"bytes"
+	variables "chatbot_tg_med/internal"
+	"chatbot_tg_med/internal/structs"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -9,43 +11,48 @@ import (
 	"time"
 )
 
-const (
-	Url = "http://2.26.118.38:25833/ask"
-)
-
-type Massage struct {
-	Question string `json:"question"`
+func NewClient() *http.Client {
+	return &http.Client{
+		Timeout: 10 * time.Second,
+	}
 }
 
-func ConnectToRag() error {
-	slog.Info("connect to rag")
-
-	msg := Massage{
-		Question: "Болит головушка",
-	}
-
+func GetAnswer(client *http.Client, msg structs.Massage) (string, error) {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		slog.Error("failed to json.Marshal", "error", err)
-		return fmt.Errorf("failed to json.Marshal: %w", err)
+		return "", fmt.Errorf("failed to json.Marshal: %w", err)
 	}
 
-	client := &http.Client{
-		Timeout: 10 * time.Second,
-	}
-
-	req, err := http.NewRequest("POST", Url, bytes.NewReader(data))
+	req, err := http.NewRequest("POST", variables.Url, bytes.NewReader(data))
 	if err != nil {
 		slog.Error("failed to http.NewRequest", "error", err)
-		return fmt.Errorf("failed to http.NewRequest: %w", err)
+		return "", fmt.Errorf("failed to http.NewRequest: %w", err)
 	}
+
+	req.Header.Set("Content-Type", "application/json")
+
 	resp, err := client.Do(req)
 	if err != nil {
-		slog.Error("failed to http.Post", "error", err, "status", resp.StatusCode)
-		return fmt.Errorf("failed to http.Post: %w, status: %d", err, resp.StatusCode)
+		slog.Error("failed to http.Post", "error", err)
+		return "", fmt.Errorf("failed to http.Post: %w", err)
 	}
 	defer resp.Body.Close()
 
-	slog.Debug("connect to rag success", "status", resp.StatusCode)
-	return nil
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("status code not 200", "status", resp.StatusCode)
+		return "", fmt.Errorf("status code not 200: %w", err)
+	}
+
+	var answer structs.Answer
+	decoder := json.NewDecoder(resp.Body)
+
+	err = decoder.Decode(&answer)
+	if err != nil {
+		slog.Error("failed to decoder.Decode", "error", err)
+		return "", fmt.Errorf("failed to decoder.Decode: %w", err)
+	}
+
+	slog.Debug("GetAnswer", "answer", answer.Answer)
+	return answer.Answer, nil
 }

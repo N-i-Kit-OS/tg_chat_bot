@@ -1,7 +1,7 @@
 package main
 
 import (
-	"chatbot_tg_med/internal/rag"
+	"chatbot_tg_med/internal/app"
 	"log/slog"
 	"os"
 )
@@ -15,11 +15,13 @@ func main() {
 
 	slog.Info("chat bot started")
 
-	err := rag.ConnectToRag()
-	if err != nil {
-		slog.Error("failed to ConnectToRag", "error", err)
-		os.Exit(1)
-	}
+	for {
+		err := app.Run()
+		if err != nil {
+			slog.Error("failed to running bot", "error", err)
+			os.Exit(1)
+		}
 
-	slog.Info("chat bot finished")
+		slog.Debug("iteration completed")
+	}
 }
